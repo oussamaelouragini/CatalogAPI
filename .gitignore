@@ -7,3 +7,5 @@
 **/*.suo
 appsettings.Development.json
 .env
+**/TestResults/
+tests/*-test-results.zip
