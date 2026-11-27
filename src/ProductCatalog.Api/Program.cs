@@ -11,23 +11,36 @@ options.UseSqlServer(connectionString));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 var app = builder.Build();
+// Auto-création de la base de données au démarrage, sauf pour l'environnement de test
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        db.Database.EnsureCreated();
+    }
+}
 // Swagger activé pour tester l'API localement et dans le conteneur
 app.UseSwagger();
 app.UseSwaggerUI();
-// Auto-création de la base de données au démarrage
-using (var scope = app.Services.CreateScope())
+// Auto-création de la base de données au démarrage, sauf pour l'environnement de test
+if (!app.Environment.IsEnvironment("Testing"))
 {
-var db =
-scope.ServiceProvider.GetRequiredService<AppDbContext>();
-// Attend que la base soit disponible et crée le schéma
-if (!db.Products.Any())
-{
-    db.Products.AddRange(
-        new Product { Name = "Produit A", Price = 9.99m },
-        new Product { Name = "Produit B", Price = 19.99m });
-    db.SaveChanges();
-}
-db.Database.EnsureCreated();
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Attend que la base soit disponible et crée le schéma
+        if (!db.Products.Any())
+        {
+            db.Products.AddRange(
+                new Product { Name = "Produit A", Price = 9.99m },
+                new Product { Name = "Produit B", Price = 19.99m });
+            db.SaveChanges();
+        }
+        db.Database.EnsureCreated();
+    }
 }
 // 1. Endpoint d'observabilité / Healthcheck applicatif (Measurement- CALMS)
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy",
@@ -45,3 +58,22 @@ await db.SaveChangesAsync();
 return Results.Created($"/api/products/{product.Id}", product);
 }).WithName("CreateProduct");
 app.Run();
+
+app.MapGet("/api/get-product/{id:int}", async (int id, AppDbContext db) =>
+{
+    var product = await db.Products
+        .AsNoTracking()
+        .FirstOrDefaultAsync(p => p.Id == id);
+
+    if (product is null)
+    {
+        return Results.NotFound(new
+        {
+            message = $"Aucun produit trouvé avec l'identifiant {id}."
+        });
+    }
+
+    return Results.Ok(product);
+})
+.WithName("GetProductById");
+public partial class Program { }
