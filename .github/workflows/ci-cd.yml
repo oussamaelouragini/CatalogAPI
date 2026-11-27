@@ -31,13 +31,25 @@ jobs:
           dotnet test tests/ProductCatalog.Tests/ProductCatalog.Tests.csproj
           --filter "FullyQualifiedName~ProductUnitTests"
           --configuration Release
-      - name: Run Unit Tests
-        run: >
-          dotnet test tests/ProductCatalog.Tests/ProductCatalog.Tests.csproj
-          --filter "FullyQualifiedName~ProductUnitTests"
-          --configuration Release
           --logger "console;verbosity=detailed"
-     
+          --logger "trx;LogFileName=UnitResults.trx"
+          --results-directory ./TestResults/UnitTests
+
+      - name: Upload Unit Tests Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results
+          path: ./TestResults/UnitTests/*.trx
+
+      - name: Publish Test Summary
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: "Report - Unit Tests"
+          path: "./TestResults/**/*.trx"
+          reporter: "dotnet-trx"
+
   integration-test:
     name: Integration Tests (SQL Server)
     runs-on: ubuntu-latest
@@ -80,4 +92,20 @@ jobs:
           --no-build
           --configuration Release
           --logger "console;verbosity=detailed"
+          --logger "trx;LogFileName=IntegrationResults.trx"
+          --results-directory ./TestResults/IntegrationTests
 
+      - name: Upload Integration Tests Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-results
+          path: ./TestResults/IntegrationTests/*.trx
+
+      - name: Publish Test Summary
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: "Report - Integration Tests"
+          path: "./TestResults/**/*.trx"
+          reporter: "dotnet-trx"
